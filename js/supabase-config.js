@@ -1,6 +1,6 @@
 // Project Settings -> API: Project URL en publishable key.
-const SUPABASE_URL = 'https://rzgslvnncrvcshgacrow.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_lR6rV_XjJcq-fC77KPKw0A_dNQ8JsyU';
+const SUPABASE_URL = 'https://ilxcnuhpdxpprgjdjnhe.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_OWt8IMY8TZfY4BONfD25Lg_Goit04DI';
 
 let _sb = null;
 function getSupabase() {
