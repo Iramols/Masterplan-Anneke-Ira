@@ -71,11 +71,14 @@ let _remoteWijzigingWacht = false;
 function startLiveSync() {
   const sb = getSupabase();
   sb.channel('masterplan_data_live')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'masterplan_data' }, function () {
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'masterplan_data' }, function (payload) {
+      console.log('[live-sync] wijziging ontvangen', payload && payload.eventType, payload && payload.new && payload.new.key);
       clearTimeout(liveSyncTimer);
       liveSyncTimer = setTimeout(probeerVerversen, 400);
     })
-    .subscribe();
+    .subscribe(function (status, err) {
+      console.log('[live-sync] kanaalstatus:', status, err || '');
+    });
 }
 // Ververst alleen als er nu niets bewerkt wordt -- anders verdwijnt
 // onopgeslagen tekst zomaar. Kon het niet, dan proberen we het later
