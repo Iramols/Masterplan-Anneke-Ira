@@ -71,22 +71,34 @@ let _remoteWijzigingWacht = false;
 function startLiveSync() {
   const sb = getSupabase();
   sb.channel('masterplan_data_live')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'masterplan_data' }, function (payload) {
-      console.log('[live-sync] wijziging ontvangen', payload && payload.eventType, payload && payload.new && payload.new.key);
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'masterplan_data' }, function () {
       clearTimeout(liveSyncTimer);
       liveSyncTimer = setTimeout(probeerVerversen, 400);
     })
-    .subscribe(function (status, err) {
-      console.log('[live-sync] kanaalstatus:', status, err || '');
-    });
+    .subscribe();
 }
+// Laatste toetsaanslag in een invoerveld -- bijgewerkt door de listener
+// hieronder. Alleen ECHT recent typen mag een live-ververs tegenhouden; een
+// cursor die toevallig al een tijdje stil in een veld staat (bv. even
+// geklikt om te lezen) mag niet voor altijd blokkeren.
+let laatsteTypActiviteit = 0;
+const TYP_DREMPEL_MS = 3000;
+document.addEventListener('input', function (e) {
+  const t = e.target;
+  if (t && (['INPUT', 'TEXTAREA'].includes(t.tagName) || t.isContentEditable)) laatsteTypActiviteit = Date.now();
+});
+
 // Ververst alleen als er nu niets bewerkt wordt -- anders verdwijnt
 // onopgeslagen tekst zomaar. Kon het niet, dan proberen we het later
 // opnieuw (zie de focusout-listener in initApp() en de minuut-poll).
 async function probeerVerversen() {
+  // Een actie staat in volle bewerk-modus (eigen rijtje met Klaar-knop):
+  // een ververs zou die modus meteen afsluiten, dus die altijd ontzien --
+  // niet tijdgebonden, dit is een bewuste, afgebakende bewerksessie.
   if (bewerkActieId) { _remoteWijzigingWacht = true; return; }
   const actief = document.activeElement;
-  if (actief && (['INPUT', 'TEXTAREA', 'SELECT'].includes(actief.tagName) || actief.isContentEditable)) {
+  const inVeld = actief && (['INPUT', 'TEXTAREA', 'SELECT'].includes(actief.tagName) || actief.isContentEditable);
+  if (inVeld && (Date.now() - laatsteTypActiviteit < TYP_DREMPEL_MS)) {
     _remoteWijzigingWacht = true;
     return;
   }
