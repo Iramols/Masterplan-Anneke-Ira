@@ -45,22 +45,51 @@ async function bewaarData(key, value) {
 
 async function initApp() {
   await ververDataStil();
-  // Elke minuut automatisch de nieuwste data ophalen (bv. wat Anneke of Ira
-  // zojuist op een ander toestel toevoegde) -- alleen de eerste keer de
-  // timer starten, anders stapelen herhaalde initApp()-aanroepen intervals op.
+  // Elke minuut automatisch de nieuwste data ophalen als vangnet (voor als de
+  // live-verbinding hieronder om wat voor reden dan ook niet aanstaat) --
+  // alleen de eerste keer de timer starten, anders stapelen herhaalde
+  // initApp()-aanroepen intervals op.
   if (!autoVersGestart) {
     autoVersGestart = true;
-    setInterval(function () {
-      // Niet verversen terwijl iemand middenin een bewerking of invoer zit --
-      // anders verdwijnt onopgeslagen tekst zomaar.
-      if (bewerkActieId) return;
-      const actief = document.activeElement;
-      if (actief && (['INPUT', 'TEXTAREA', 'SELECT'].includes(actief.tagName) || actief.isContentEditable)) return;
-      ververDataStil();
-    }, 60000);
+    setInterval(probeerVerversen, 60000);
+    startLiveSync();
+    document.addEventListener('focusout', function () {
+      // Een wijziging van de ander die binnenkwam terwijl je zelf aan het
+      // typen was, kon toen niet verwerkt worden (zie probeerVerversen) --
+      // alsnog proberen zodra je het veld verlaat.
+      if (_remoteWijzigingWacht) setTimeout(probeerVerversen, 150);
+    }, true);
   }
 }
 let autoVersGestart = false;
+
+// Live bijwerken: zodra Anneke (of Ira, op een ander toestel) iets opslaat,
+// ziet de ander dat vrijwel meteen i.p.v. pas na op "Ververs" te drukken of
+// na de volgende minuut-poll hierboven.
+let liveSyncTimer = null;
+let _remoteWijzigingWacht = false;
+function startLiveSync() {
+  const sb = getSupabase();
+  sb.channel('masterplan_data_live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'masterplan_data' }, function () {
+      clearTimeout(liveSyncTimer);
+      liveSyncTimer = setTimeout(probeerVerversen, 400);
+    })
+    .subscribe();
+}
+// Ververst alleen als er nu niets bewerkt wordt -- anders verdwijnt
+// onopgeslagen tekst zomaar. Kon het niet, dan proberen we het later
+// opnieuw (zie de focusout-listener in initApp() en de minuut-poll).
+async function probeerVerversen() {
+  if (bewerkActieId) { _remoteWijzigingWacht = true; return; }
+  const actief = document.activeElement;
+  if (actief && (['INPUT', 'TEXTAREA', 'SELECT'].includes(actief.tagName) || actief.isContentEditable)) {
+    _remoteWijzigingWacht = true;
+    return;
+  }
+  _remoteWijzigingWacht = false;
+  await ververDataStil();
+}
 async function ververDataStil() {
   state.einddoel = await laadData('einddoel', { tekst: '' });
   state.deelplannen = await laadData('deelplannen', { items: [] });

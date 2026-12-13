@@ -33,6 +33,10 @@ create policy "masterplan_data: ingelogd werkt bij" on masterplan_data
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on table masterplan_data to authenticated;
 
+-- Realtime: zonder dit ziet de ander een wijziging pas na op "Ververs"
+-- drukken of de volgende minuut-poll (zie startLiveSync() in js/app.js).
+alter publication supabase_realtime add table masterplan_data;
+
 -- ========== STORAGE: Excel-upload ==========
 -- Eén bucket voor het Excel-planbestand (niet-publiek, alleen voor
 -- ingelogde gebruikers). Een nieuwe upload overschrijft altijd hetzelfde
